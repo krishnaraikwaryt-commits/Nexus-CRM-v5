@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediTrack Ultra | Pro Max Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        :root { --bg-main: #f3f4f6; --bg-card: #ffffff; --text-main: #0f172a; }
+        .dark-mode { --bg-main: #0f172a; --bg-card: #1e293b; --text-main: #f1f5f9; }
+        
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: var(--bg-main); color: var(--text-main); transition: all 0.3s ease; }
+        .card { background-color: var(--bg-card); transition: all 0.3s ease; }
+        .row-critical { background-color: rgba(239, 68, 68, 0.1); border-left: 4px solid #ef4444; }
+        .row-warning { background-color: rgba(245, 158, 11, 0.1); border-left: 4px solid #f59e0b; }
+        .filter-btn-active { background-color: #3b82f6 !important; color: white !important; }
+        
+        /* Stats Card Hover Effect */
+        .stat-card { cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; }
+        .stat-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px -5px rgba(0, 0, 0, 0.1); }
+        .stat-card:active { transform: scale(0.98); }
+
+        #toast { visibility: hidden; min-width: 250px; margin-left: -125px; background-color: #333; color: #fff; text-align: center; border-radius: 15px; padding: 16px; position: fixed; z-index: 101; left: 50%; bottom: 30px; }
+        #toast.show { visibility: visible; animation: fadein 0.5s, fadeout 0.5s 2.5s; }
+        @keyframes fadein { from {bottom: 0; opacity: 0;} to {bottom: 30px; opacity: 1;} }
+        @keyframes fadeout { from {bottom: 30px; opacity: 1;} to {bottom: 0; opacity: 0;} }
+
+        @media print {
+            aside, .no-print, button, input { display: none !important; }
+            main { width: 100% !important; padding: 0 !important; }
+            .card { border: 1px solid #ccc !important; box-shadow: none !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="toast">Action Successful!</div>
+
+    <div class="flex h-screen overflow-hidden">
+        <aside class="w-72 bg-slate-900 text-white flex flex-col shrink-0 shadow-2xl no-print">
+            <div class="p-8 border-b border-slate-800 flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <div class="bg-blue-500 p-2 rounded-xl"><i class="fas fa-notes-medical text-lg"></i></div>
+                    <span class="text-lg font-bold italic tracking-tighter">MEDITRACK <span class="text-blue-400">ULTRA</span></span>
+                </div>
+            </div>
+            
+            <nav class="flex-1 p-6 space-y-4 overflow-y-auto">
+                <button onclick="applyFilter('all')" id="btn-all" class="filter-btn flex items-center gap-4 p-4 hover:bg-slate-800 rounded-2xl transition text-slate-400 font-bold w-full text-left filter-btn-active">
+                    <i class="fas fa-th-large"></i> All Inventory
+                </button>
+                <button onclick="applyFilter('expired')" id="btn-expired" class="filter-btn flex items-center gap-4 p-4 hover:bg-slate-800 rounded-2xl transition text-slate-400 font-bold w-full text-left">
+                    <i class="fas fa-skull-crossbones"></i> Expired Items
+                </button>
+                <button onclick="applyFilter('soon')" id="btn-soon" class="filter-btn flex items-center gap-4 p-4 hover:bg-slate-800 rounded-2xl transition text-slate-400 font-bold w-full text-left">
+                    <i class="fas fa-clock"></i> Expiring Soon
+                </button>
+                <button onclick="applyFilter('low')" id="btn-low" class="filter-btn flex items-center gap-4 p-4 hover:bg-slate-800 rounded-2xl transition text-slate-400 font-bold w-full text-left">
+                    <i class="fas fa-exclamation-triangle"></i> Low Stock
+                </button>
+
+                <div class="pt-6 border-t border-slate-800">
+                    <p class="text-[10px] text-slate-500 font-bold uppercase mb-4">Tools</p>
+                    <button onclick="exportToCSV()" class="flex items-center gap-4 p-4 hover:bg-slate-800 rounded-2xl transition text-slate-400 font-bold w-full text-left">
+                        <i class="fas fa-file-csv"></i> Export CSV
+                    </button>
+                    <button onclick="toggleDarkMode()" class="flex items-center gap-4 p-4 hover:bg-slate-800 rounded-2xl transition text-slate-400 font-bold w-full text-left">
+                        <i class="fas fa-moon"></i> Dark Mode
+                    </button>
+                </div>
+            </nav>
+
+            <div class="p-6 mt-auto border-t border-slate-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center font-bold">KR</div>
+                    <div>
+                        <p class="text-xs text-slate-500 font-bold">Admin</p>
+                        <p class="text-sm font-bold">Krishna Raikwar</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1 overflow-y-auto p-8 lg:p-12">
+            <div id="alert-bar" class="mb-6 space-y-2 no-print"></div>
+
+            <header class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-6 no-print">
+                <div>
+                    <h1 class="text-4xl font-black tracking-tight">Pro <span class="text-blue-600">Ledger</span></h1>
+                    <p id="filter-indicator" class="text-slate-500 text-xs font-bold uppercase tracking-widest mt-1">Showing: ALL ITEMS</p>
+                </div>
+                <div class="flex gap-3">
+                    <button onclick="bulkDelete()" id="bulkBtn" class="hidden bg-red-100 text-red-600 px-6 py-4 rounded-3xl font-bold hover:bg-red-200 transition">
+                        DELETE SELECTED
+                    </button>
+                    <button onclick="toggleModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-4 rounded-3xl font-bold shadow-lg transition flex items-center gap-3">
+                        <i class="fas fa-plus"></i> NEW ENTRY
+                    </button>
+                </div>
+            </header>
+
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8 no-print" id="statsGrid"></div>
+
+            <div class="card rounded-[2.5rem] shadow-xl border border-slate-100 overflow-hidden">
+                <div class="p-6 border-b border-slate-50 flex flex-col md:flex-row justify-between items-center gap-4 no-print">
+                    <h4 class="font-black text-lg uppercase px-4">Inventory Matrix</h4>
+                    <div class="relative w-full md:w-80">
+                        <i class="fas fa-search absolute left-4 top-3.5 text-slate-400"></i>
+                        <input type="text" id="searchBox" onkeyup="searchMedicine()" placeholder="Search in current filter..." class="w-full pl-12 pr-6 py-3 bg-slate-50 border border-slate-200 rounded-2xl outline-none focus:ring-2 focus:ring-blue-500/20 transition-all">
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left">
+                        <thead class="text-[10px] uppercase font-black tracking-widest border-b bg-slate-50/50 text-slate-500">
+                            <tr>
+                                <th class="px-6 py-4 no-print"><input type="checkbox" onclick="toggleSelectAll(this)"></th>
+                                <th class="px-6 py-4">Medicine & Category</th>
+                                <th class="px-6 py-4">Batch</th>
+                                <th class="px-6 py-4">Quantity</th>
+                                <th class="px-6 py-4">Expiry Status</th>
+                                <th class="px-6 py-4 text-right no-print">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryBody" class="font-medium"></tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="medicineModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-[100] p-4 no-print">
+        <div class="bg-white dark:bg-slate-800 w-full max-w-lg rounded-[2rem] shadow-2xl overflow-hidden">
+            <div class="p-8 border-b flex justify-between items-center">
+                <h2 class="text-2xl font-bold">New Inventory Entry</h2>
+                <button onclick="toggleModal()" class="text-slate-400 hover:text-red-500"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            <form id="medForm" class="p-8 space-y-4 text-slate-900">
+                <input type="text" id="name" required placeholder="Medicine Name" class="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 outline-none">
+                <div class="grid grid-cols-2 gap-4">
+                    <select id="category" class="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 outline-none">
+                        <option value="Tablet">Tablet</option>
+                        <option value="Syrup">Syrup</option>
+                        <option value="Injection">Injection</option>
+                        <option value="Capsule">Capsule</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <input type="text" id="batch" required placeholder="Batch ID" class="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="number" id="qty" required placeholder="Stock Quantity" class="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 outline-none">
+                    <input type="date" id="expiry" required class="w-full p-4 bg-slate-50 rounded-xl border border-slate-200 outline-none">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 text-white font-bold py-4 rounded-xl shadow-lg hover:bg-blue-700 transition">AUTHORIZE & SAVE</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let medicines = JSON.parse(localStorage.getItem('medData_v6')) || [];
+        let currentFilter = 'all';
+        let selectedIds = new Set();
+
+        function showToast(msg) {
+            const x = document.getElementById("toast");
+            x.innerText = msg;
+            x.className = "show";
+            setTimeout(() => { x.className = x.className.replace("show", ""); }, 3000);
+        }
+
+        function toggleDarkMode() {
+            document.body.classList.toggle('dark-mode');
+            showToast("Theme Toggled");
+        }
+
+        function toggleModal() {
+            const modal = document.getElementById('medicineModal');
+            modal.classList.toggle('hidden');
+            modal.classList.toggle('flex');
+        }
+
+        document.getElementById('medForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            medicines.push({
+                id: Date.now(),
+                name: document.getElementById('name').value,
+                category: document.getElementById('category').value,
+                batch: document.getElementById('batch').value,
+                qty: document.getElementById('qty').value,
+                expiry: document.getElementById('expiry').value
+            });
+            saveAndRender();
+            this.reset();
+            toggleModal();
+            showToast("Success: Data Synced");
+        });
+
+        function saveAndRender() {
+            localStorage.setItem('medData_v6', JSON.stringify(medicines));
+            renderTable();
+        }
+
+        function toggleSelect(id) {
+            if(selectedIds.has(id)) selectedIds.delete(id);
+            else selectedIds.add(id);
+            document.getElementById('bulkBtn').classList.toggle('hidden', selectedIds.size === 0);
+        }
+
+        function toggleSelectAll(master) {
+            selectedIds.clear();
+            const checkboxes = document.querySelectorAll('.row-check');
+            checkboxes.forEach(c => {
+                c.checked = master.checked;
+                if(master.checked) selectedIds.add(parseInt(c.value));
+            });
+            document.getElementById('bulkBtn').classList.toggle('hidden', selectedIds.size === 0);
+        }
+
+        function bulkDelete() {
+            if(confirm(`Delete ${selectedIds.size} items?`)) {
+                medicines = medicines.filter(m => !selectedIds.has(m.id));
+                selectedIds.clear();
+                document.getElementById('bulkBtn').classList.add('hidden');
+                saveAndRender();
+                showToast("Bulk Items Removed");
+            }
+        }
+
+        function exportToCSV() {
+            let csv = "Name,Category,Batch,Quantity,Expiry\n";
+            medicines.forEach(m => {
+                csv += `${m.name},${m.category},${m.batch},${m.qty},${m.expiry}\n`;
+            });
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('href', url);
+            a.setAttribute('download', 'Inventory_Report.csv');
+            a.click();
+            showToast("Report Downloaded");
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('inventoryBody');
+            tbody.innerHTML = '';
+            let stats = { total: 0, expired: 0, soon: 0, low: 0 };
+            
+            medicines.forEach(m => {
+                const daysLeft = Math.ceil((new Date(m.expiry) - new Date()) / (1000 * 60 * 60 * 24));
+                stats.total++;
+                if(daysLeft <= 0) stats.expired++;
+                else if(daysLeft <= 30) stats.soon++;
+                if(parseInt(m.qty) < 10) stats.low++;
+
+                if (currentFilter === 'all' || 
+                   (currentFilter === 'expired' && daysLeft <= 0) ||
+                   (currentFilter === 'soon' && daysLeft > 0 && daysLeft <= 30) ||
+                   (currentFilter === 'low' && parseInt(m.qty) < 10)) {
+                    
+                    let statusColor = daysLeft <= 0 ? 'text-red-500 bg-red-50' : (daysLeft <= 30 ? 'text-amber-600 bg-amber-50' : 'text-blue-600 bg-blue-50');
+                    let rowClass = daysLeft <= 0 ? 'row-critical' : (daysLeft <= 30 ? 'row-warning' : '');
+
+                    tbody.innerHTML += `
+                        <tr class="${rowClass} border-b border-slate-100">
+                            <td class="px-6 py-4 no-print"><input type="checkbox" value="${m.id}" class="row-check" onchange="toggleSelect(${m.id})"></td>
+                            <td class="px-6 py-4">
+                                <div class="font-bold text-slate-800">${m.name}</div>
+                                <div class="text-[10px] uppercase text-slate-400 font-bold">${m.category}</div>
+                            </td>
+                            <td class="px-6 py-4 font-mono text-sm">${m.batch}</td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-black">${m.qty}</span>
+                                    <div class="w-12 h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                        <div class="h-full ${m.qty < 10 ? 'bg-orange-500' : 'bg-green-500'}" style="width: ${Math.min(m.qty*2, 100)}%"></div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="px-3 py-1 rounded-full text-[10px] font-black ${statusColor}">
+                                    ${daysLeft <= 0 ? 'EXPIRED' : daysLeft + ' DAYS LEFT'}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4 text-right no-print">
+                                <button onclick="deleteMed(${m.id})" class="text-slate-300 hover:text-red-500 transition"><i class="fas fa-trash-alt"></i></button>
+                            </td>
+                        </tr>`;
+                }
+            });
+            updateStatsUI(stats);
+            document.getElementById('filter-indicator').innerText = `Showing: ${currentFilter.toUpperCase()}`;
+        }
+
+        function updateStatsUI(s) {
+            const grid = document.getElementById('statsGrid');
+            const data = [
+                { id: 'all', label: 'Total Inventory', val: s.total, color: 'blue', icon: 'boxes' },
+                { id: 'expired', label: 'Expired Items', val: s.expired, color: 'red', icon: 'skull-crossbones' },
+                { id: 'soon', label: 'Short Expiry', val: s.soon, color: 'amber', icon: 'clock' },
+                { id: 'low', label: 'Low Quantity', val: s.low, color: 'orange', icon: 'exclamation-circle' }
+            ];
+            
+            grid.innerHTML = data.map(item => `
+                <div onclick="applyFilter('${item.id}')" class="card stat-card p-6 rounded-[2rem] border-2 ${currentFilter === item.id ? 'border-blue-500' : 'border-slate-100'} shadow-sm">
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="text-[10px] font-bold uppercase text-slate-400 tracking-widest">${item.label}</p>
+                            <h3 class="text-3xl font-black mt-1 text-${item.color}-600">${item.val}</h3>
+                        </div>
+                        <div class="bg-${item.color}-50 p-2 rounded-lg">
+                            <i class="fas fa-${item.icon} text-${item.color}-500 text-xl"></i>
+                        </div>
+                    </div>
+                    <p class="text-[9px] mt-4 font-bold text-slate-300 uppercase">Click to Access Filter</p>
+                </div>
+            `).join('');
+            
+            const alertBar = document.getElementById('alert-bar');
+            alertBar.innerHTML = s.expired > 0 ? `
+                <div class="bg-red-600 text-white p-4 rounded-2xl flex items-center gap-3 animate-pulse shadow-lg">
+                    <i class="fas fa-biohazard"></i>
+                    <span class="font-bold text-sm">CRITICAL: ${s.expired} Expired items detected. Action required.</span>
+                </div>` : '';
+        }
+
+        function deleteMed(id) {
+            if(confirm('Delete this record?')) {
+                medicines = medicines.filter(m => m.id !== id);
+                saveAndRender();
+                showToast("Record Deleted");
+            }
+        }
+
+        function applyFilter(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('filter-btn-active'));
+            const sideBtn = document.getElementById(`btn-${type}`);
+            if(sideBtn) sideBtn.classList.add('filter-btn-active');
+            renderTable();
+            showToast(`Filter: ${type.toUpperCase()}`);
+        }
+
+        function searchMedicine() {
+            const term = document.getElementById('searchBox').value.toLowerCase();
+            document.querySelectorAll('#inventoryBody tr').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(term) ? '' : 'none';
+            });
+        }
+
+        renderTable();
+    </script>
+</body>
+</html>

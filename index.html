@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Management System - Step 1</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background-color: #f4f4f4; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        input, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; }
+        button { background-color: #28a745; color: white; border: none; cursor: pointer; }
+        button:hover { background-color: #218838; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #f8f9fa; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Clinic Stock Management</h2>
+    
+    <input type="text" id="itemName" placeholder="Item Name (e.g. Paracetamol)">
+    <input type="number" id="itemQty" placeholder="Quantity">
+    <button onclick="addItem()">Add to Stock</button>
+
+    <table id="stockTable">
+        <thead>
+            <tr>
+                <th>Item Name</th>
+                <th>Quantity</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+            </tbody>
+    </table>
+</div>
+
+<script>
+    // 1. JavaScript Function: Data add karne ke liye
+    function addItem() {
+        let name = document.getElementById('itemName').value;
+        let qty = document.getElementById('itemQty').value;
+
+        if (name === '' || qty === '') {
+            alert("Please fill both fields!");
+            return;
+        }
+
+        // 2. DOM Manipulation: Naya Row banana
+        let table = document.getElementById('tableBody');
+        let row = table.insertRow();
+        
+        row.innerHTML = `
+            <td>${name}</td>
+            <td>${qty}</td>
+            <td><button style="background:red; width:auto;" onclick="deleteRow(this)">Delete</button></td>
+        `;
+
+        // Input fields clear karna
+        document.getElementById('itemName').value = '';
+        document.getElementById('itemQty').value = '';
+    }
+
+    // 3. JavaScript Function: Row delete karne ke liye
+    function deleteRow(btn) {
+        let row = btn.parentNode.parentNode;
+        row.parentNode.removeChild(row);
+    }
+</script>
+
+</body>
+</html>
